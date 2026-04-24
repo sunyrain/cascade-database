@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cascade Catalysis Database</title>
+  <style>
+    :root {
+      --bg-page: #f8f9fb;
+      --bg-card: #ffffff;
+      --bg-hover: #f1f3f9;
+      --border: #e2e5ed;
+      --text: #1a1d28;
+      --text-muted: #64748b;
+      --text-dim: #94a3b8;
+      --teal: #0d9488;
+      --teal-bg: #ecfdf5;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --amber-bg: #fef3c7;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --blue-bg: #eff6ff;
+      --purple: #8b5cf6;
+      --purple-bg: #f5f3ff;
+      --slate: #64748b;
+      --slate-bg: #f1f5f9;
+      --bronze: #b45309;
+      --bronze-bg: #fef3c7;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+      --shadow-lg: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg-page); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif;
+      line-height: 1.6; min-height: 100vh;
+    }
+
+    .site-header {
+      background: linear-gradient(135deg, #0d9488 0%, #0891b2 100%);
+      color: #fff; padding: 40px 24px 32px; text-align: center;
+    }
+    .site-header h1 { font-size: 28px; font-weight: 800; margin-bottom: 8px; }
+    .site-header .subtitle { font-size: 14px; opacity: 0.9; max-width: 700px; margin: 0 auto; }
+    .site-header .links { margin-top: 16px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .site-header .links a {
+      color: rgba(255,255,255,0.95); text-decoration: none; font-size: 12px;
+      padding: 5px 14px; border: 1px solid rgba(255,255,255,0.35); border-radius: 20px;
+      transition: .2s;
+    }
+    .site-header .links a:hover { background: rgba(255,255,255,0.18); }
+
+    .container { max-width: 1500px; margin: 0 auto; padding: 22px 24px; }
+
+    .stats-row {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 22px;
+    }
+    @media (max-width: 980px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+    .stat-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; text-align: center;
+      box-shadow: var(--shadow); border-top: 3px solid var(--teal);
+    }
+    .stat-card .label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; letter-spacing: .04em; }
+    .stat-card .value { font-size: 26px; font-weight: 700; color: var(--teal); }
+    .stat-card .sub { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+    .stat-card.blue { border-top-color: var(--blue); } .stat-card.blue .value { color: var(--blue); }
+    .stat-card.amber { border-top-color: var(--amber); } .stat-card.amber .value { color: var(--amber); }
+    .stat-card.purple { border-top-color: var(--purple); } .stat-card.purple .value { color: var(--purple); }
+    .stat-card.green { border-top-color: var(--green); } .stat-card.green .value { color: var(--green); }
+
+    .toolbar {
+      display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center;
+    }
+    .toolbar input[type="text"], .toolbar input[type="number"], .toolbar select {
+      padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 13px; background: var(--bg-card); outline: none; color: var(--text);
+      transition: border-color .2s;
+    }
+    .toolbar input[type="text"] { min-width: 280px; }
+    .toolbar input[type="number"] { width: 80px; }
+    .toolbar input:focus, .toolbar select:focus { border-color: var(--teal); }
+    .btn {
+      padding: 7px 16px; border: none; border-radius: 8px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all .2s; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn-primary { background: var(--teal); color: #fff; }
+    .btn-primary:hover { background: #0f766e; }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: var(--bg-hover); }
+    .toolbar .spacer { flex: 1; }
+    .toolbar .info { font-size: 12px; color: var(--text-dim); }
+
+    .filter-bar {
+      display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; align-items: center;
+      padding: 12px 16px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+    }
+    .filter-bar label { font-size: 12px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+
+    .table-wrap {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
+    }
+    .table-scroll { overflow-x: auto; max-height: 70vh; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th {
+      background: #f8fafc; padding: 10px 12px; text-align: left; font-weight: 600;
+      color: var(--text-muted); border-bottom: 2px solid var(--border); white-space: nowrap;
+      position: sticky; top: 0; z-index: 10; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+    }
+    tbody td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tbody td.truncate { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    tbody tr { cursor: pointer; transition: background .12s; }
+    tbody tr:hover { background: var(--bg-hover); }
+
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; line-height: 1.4; }
+    .tag-gold { background: #fef3c7; color: #b45309; }
+    .tag-silver { background: #f1f5f9; color: var(--slate); }
+    .tag-bronze { background: #fee7d6; color: var(--bronze); }
+    .tag-reject { background: #fee2e2; color: var(--red); }
+    .tag-mode { background: var(--blue-bg); color: var(--blue); }
+    .tag-route { background: var(--purple-bg); color: var(--purple); }
+    .mono { font-family: 'Consolas', 'Menlo', monospace; font-size: 12px; word-break: break-all; }
+    a.doi { color: var(--teal); text-decoration: none; }
+    a.doi:hover { text-decoration: underline; }
+
+    .pagination {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 14px; font-size: 13px; color: var(--text-muted);
+      padding: 0 4px;
+    }
+    .pagination button {
+      background: var(--bg-card); border: 1px solid var(--border);
+      color: var(--text); padding: 6px 14px; border-radius: 8px; cursor: pointer;
+      font-size: 13px; font-weight: 500; transition: .15s;
+    }
+    .pagination button:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--teal); color: var(--teal); }
+    .pagination button:disabled { opacity: .4; cursor: not-allowed; }
+    .pagination .page-nav { display: flex; gap: 6px; }
+
+    /* Modal */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(15,23,42,.55);
+      z-index: 200; justify-content: center; align-items: flex-start; padding: 32px 16px;
+      overflow-y: auto;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+      width: 100%; max-width: 1050px; padding: 26px 30px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.18);
+    }
+    .modal h2 { font-size: 17px; margin-bottom: 4px; }
+    .modal .modal-sub { color: var(--text-muted); font-size: 12px; margin-bottom: 16px; word-break: break-all; }
+    .modal .close-btn {
+      float: right; background: none; border: none; color: var(--text-muted);
+      font-size: 22px; cursor: pointer; line-height: 1; padding: 0 4px;
+    }
+    .modal .close-btn:hover { color: var(--text); }
+    .detail-grid { display: grid; grid-template-columns: 160px 1fr; gap: 6px 16px; font-size: 13px; margin-bottom: 18px; }
+    .detail-grid dt { color: var(--text-muted); }
+    .detail-grid dd { font-weight: 500; word-break: break-all; }
+    .step-card {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 18px; margin-bottom: 10px; font-size: 13px;
+    }
+    .step-card .step-hdr {
+      font-weight: 700; color: var(--teal); margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .step-card .step-hdr .sub { color: var(--text-muted); font-weight: 400; font-size: 12px; }
+    .step-card .field { margin-bottom: 3px; }
+    .step-card .field .lbl { color: var(--text-muted); display: inline-block; min-width: 90px; }
+    .species-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .species-tag { background: var(--bg-card); border: 1px solid var(--border); padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+    .evidence { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-style: italic; color: var(--text-muted); font-size: 12px; }
+
+    .loading { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .loading .spinner {
+      width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--teal);
+      border-radius: 50%; margin: 0 auto 12px; animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <h1>🧬 Cascade Catalysis Database</h1>
+  <p class="subtitle">A curated dataset of multi-step (cascade / one-pot / DKR / sequential) catalytic reactions extracted from scientific literature using AI-assisted text mining (DeepSeek + UniProt + PubChem).</p>
+  <div class="links">
+    <a href="https://github.com/sunyrain/cascade-database" target="_blank">GitHub Repo</a>
+    <a href="cascade_data.json" download>Download JSON</a>
+    <a href="#" id="link-csv">Download CSV (filtered)</a>
+    <a href="https://github.com/sunyrain/Literature-Datamining" target="_blank">Literature-Datamining</a>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="stats-row" id="stats-row">
+    <div class="stat-card"><div class="label">Total Cascades</div><div class="value" id="kpi-total">—</div><div class="sub">in database</div></div>
+    <div class="stat-card blue"><div class="label">Articles</div><div class="value" id="kpi-articles">—</div><div class="sub">unique DOIs</div></div>
+    <div class="stat-card amber"><div class="label">Total Steps</div><div class="value" id="kpi-steps">—</div><div class="sub">across cascades</div></div>
+    <div class="stat-card purple"><div class="label">Avg. Yield</div><div class="value" id="kpi-yield">—</div><div class="sub">% (where reported)</div></div>
+    <div class="stat-card green"><div class="label">Gold Tier</div><div class="value" id="kpi-gold">—</div><div class="sub">recommended for training</div></div>
+  </div>
+
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="Search DOI / target / catalyst / EC ...">
+    <button class="btn btn-primary" id="btn-search">🔍 Search</button>
+    <button class="btn btn-ghost" id="btn-reset">Reset</button>
+    <span class="spacer"></span>
+    <span class="info" id="result-info">—</span>
+  </div>
+
+  <div class="filter-bar">
+    <label>Mode <select id="f-mode"><option value="">All</option></select></label>
+    <label>Route <select id="f-route"><option value="">All</option></select></label>
+    <label>Tier
+      <select id="f-tier">
+        <option value="">All</option>
+        <option value="gold">Gold</option>
+        <option value="silver">Silver</option>
+        <option value="bronze">Bronze</option>
+      </select>
+    </label>
+    <label>Purpose <select id="f-purpose"><option value="">All</option></select></label>
+    <label>Min steps <input type="number" id="f-min-steps" min="1" max="20"></label>
+    <label>Min yield <input type="number" id="f-min-yield" min="0" max="100"> %</label>
+    <label>Min ee <input type="number" id="f-min-ee" min="0" max="100"> %</label>
+    <label><input type="checkbox" id="f-has-rxn"> rxn SMILES only</label>
+    <label><input type="checkbox" id="f-has-ec"> EC-annotated only</label>
+  </div>
+
+  <div class="table-wrap">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:36px;">#</th>
+            <th>DOI</th>
+            <th>Mode</th>
+            <th>Route</th>
+            <th style="width:48px;">Steps</th>
+            <th>Target Product</th>
+            <th>Catalyst Summary</th>
+            <th style="width:64px;">Yield</th>
+            <th style="width:52px;">ee</th>
+            <th>Solvent</th>
+            <th>Tier</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="11"><div class="loading"><div class="spinner"></div>Loading cascade dataset…</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="pagination">
+    <span id="page-info">—</span>
+    <div class="page-nav">
+      <button id="btn-first">« First</button>
+      <button id="btn-prev">‹ Prev</button>
+      <button id="btn-next">Next ›</button>
+      <button id="btn-last">Last »</button>
+    </div>
+  </div>
+
+  <p style="font-size:12px; color:var(--text-dim); margin-top:18px; text-align:center;">
+    Generated <span id="gen-time">—</span> • Schema v<span id="schema-v">—</span> •
+    Source: <a href="https://github.com/sunyrain/Literature-Datamining" target="_blank" class="doi">Literature-Datamining</a> pipeline
+  </p>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <button class="close-btn" id="close-modal">&times;</button>
+    <h2 id="modal-title">Cascade Detail</h2>
+    <div class="modal-sub" id="modal-sub"></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+let DATA = [];        // all records
+let FILTERED = [];    // filtered subset
+let PAGE = 1;
+const PER_PAGE = 50;
+
+const $ = (id) => document.getElementById(id);
+
+function esc(s) {
+  if (s === null || s === undefined) return '';
+  const d = document.createElement('div');
+  d.textContent = String(s);
+  return d.innerHTML;
+}
+function trunc(s, n) { s = s || ''; return s.length > n ? s.slice(0, n) + '…' : s; }
+function tierTag(t) {
+  if (!t) return '';
+  const cls = { gold: 'tag-gold', silver: 'tag-silver', bronze: 'tag-bronze', reject: 'tag-reject' }[t] || 'tag-silver';
+  return `<span class="tag ${cls}">${esc(t)}</span>`;
+}
+
+async function loadData() {
+  try {
+    const res = await fetch('cascade_data.json');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const payload = await res.json();
+    DATA = payload.records || [];
+    $('gen-time').textContent = (payload.generated_at || '').replace('T', ' ');
+    $('schema-v').textContent = payload.schema_version || '?';
+    populateFilters();
+    applyFilters();
+    updateKPIs();
+  } catch (e) {
+    $('tbody').innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--red);padding:40px;">Failed to load cascade_data.json: ${esc(e.message)}</td></tr>`;
+  }
+}
+
+function populateFilters() {
+  const counts = (key) => {
+    const m = new Map();
+    for (const r of DATA) {
+      const v = r[key];
+      if (!v) continue;
+      m.set(v, (m.get(v) || 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  for (const [sel, key] of [['f-mode', 'mode'], ['f-route', 'route'], ['f-purpose', 'purpose']]) {
+    const el = $(sel);
+    counts(key).forEach(([v, c]) => {
+      el.insertAdjacentHTML('beforeend', `<option value="${esc(v)}">${esc(v)} (${c})</option>`);
+    });
+  }
+}
+
+function updateKPIs() {
+  const total = DATA.length;
+  const dois = new Set(DATA.map(r => r.doi)).size;
+  const steps = DATA.reduce((a, r) => a + (r.n || 0), 0);
+  const yields = DATA.map(r => r.y).filter(v => v != null && v <= 100);
+  const avgY = yields.length ? (yields.reduce((a, b) => a + b, 0) / yields.length).toFixed(1) : '—';
+  const gold = DATA.filter(r => r.tier === 'gold').length;
+  $('kpi-total').textContent = total.toLocaleString();
+  $('kpi-articles').textContent = dois.toLocaleString();
+  $('kpi-steps').textContent = steps.toLocaleString();
+  $('kpi-yield').textContent = avgY;
+  $('kpi-gold').textContent = gold.toLocaleString();
+}
+
+function applyFilters() {
+  const q = $('search').value.trim().toLowerCase();
+  const mode = $('f-mode').value;
+  const route = $('f-route').value;
+  const tier = $('f-tier').value;
+  const purpose = $('f-purpose').value;
+  const minSteps = parseInt($('f-min-steps').value || '0', 10);
+  const minY = parseFloat($('f-min-yield').value || 'NaN');
+  const minEe = parseFloat($('f-min-ee').value || 'NaN');
+  const wantRxn = $('f-has-rxn').checked;
+  const wantEc = $('f-has-ec').checked;
+
+  FILTERED = DATA.filter(r => {
+    if (mode && r.mode !== mode) return false;
+    if (route && r.route !== route) return false;
+    if (tier && r.tier !== tier) return false;
+    if (purpose && r.purpose !== purpose) return false;
+    if (minSteps && (r.n || 0) < minSteps) return false;
+    if (!isNaN(minY) && (r.y == null || r.y < minY)) return false;
+    if (!isNaN(minEe) && (r.ee == null || r.ee < minEe)) return false;
+    if (wantRxn && !(r.steps || []).some(s => s.rxn_ok === 'ok')) return false;
+    if (wantEc && !(r.steps || []).some(s => (s.cats || []).some(c => c.ec))) return false;
+    if (q) {
+      const hay = [r.doi, r.tp_n, r.sm_n, r.cat, r.solv, r.title, r.tp_s, r.sm_s,
+                   ...(r.steps || []).flatMap(s => [s.tx, ...(s.cats || []).flatMap(c => [c.n, c.ec, c.org])])
+                  ].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  PAGE = 1;
+  renderTable();
+}
+
+function renderTable() {
+  const tot = FILTERED.length;
+  const tp = Math.max(1, Math.ceil(tot / PER_PAGE));
+  if (PAGE > tp) PAGE = tp;
+  const start = (PAGE - 1) * PER_PAGE;
+  const slice = FILTERED.slice(start, start + PER_PAGE);
+
+  const tbody = $('tbody');
+  if (!slice.length) {
+    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:40px;color:var(--text-muted);">No matching cascades</td></tr>';
+  } else {
+    tbody.innerHTML = slice.map((r, i) => `
+      <tr data-idx="${start + i}">
+        <td style="color:var(--text-dim);">${start + i + 1}</td>
+        <td class="truncate"><a class="doi" href="https://doi.org/${esc(r.doi)}" target="_blank" onclick="event.stopPropagation()" title="${esc(r.doi)}">${esc(trunc(r.doi, 36))}</a></td>
+        <td>${r.mode ? `<span class="tag tag-mode">${esc(r.mode)}</span>` : ''}</td>
+        <td>${r.route ? `<span class="tag tag-route">${esc(r.route)}</span>` : ''}</td>
+        <td style="text-align:center;">${r.n || ''}</td>
+        <td class="truncate" title="${esc(r.tp_n || '')}">${esc(trunc(r.tp_n || '', 38))}</td>
+        <td class="truncate" title="${esc(r.cat || '')}">${esc(trunc(r.cat || '', 36))}</td>
+        <td>${r.y != null ? r.y + '%' : ''}</td>
+        <td>${r.ee != null ? r.ee + '%' : ''}</td>
+        <td class="truncate" title="${esc(r.solv || '')}">${esc(trunc(r.solv || '', 18))}</td>
+        <td>${tierTag(r.tier)}</td>
+      </tr>`).join('');
+    tbody.querySelectorAll('tr').forEach(tr => {
+      tr.addEventListener('click', () => showDetail(parseInt(tr.dataset.idx, 10)));
+    });
+  }
+
+  $('page-info').textContent = `Page ${PAGE} / ${tp} • ${tot.toLocaleString()} cascades`;
+  $('result-info').textContent = `${tot.toLocaleString()} of ${DATA.length.toLocaleString()} cascades`;
+  $('btn-first').disabled = PAGE <= 1;
+  $('btn-prev').disabled = PAGE <= 1;
+  $('btn-next').disabled = PAGE >= tp;
+  $('btn-last').disabled = PAGE >= tp;
+}
+
+function showDetail(idx) {
+  const r = FILTERED[idx];
+  if (!r) return;
+  $('modal-title').textContent = `${r.mode || 'Cascade'} — ${r.tp_n || 'product'}`;
+  $('modal-sub').innerHTML = `<a href="https://doi.org/${esc(r.doi)}" target="_blank" class="doi">${esc(r.doi)}</a>${r.title ? ' — ' + esc(r.title) : ''}`;
+
+  const fields = [
+    ['Operation Mode', r.mode],
+    ['Route Domain', r.route],
+    ['Record Domain', r.rec_dom],
+    ['Steps', r.n],
+    ['Catalyst Summary', r.cat],
+    ['Compatibility', r.comp],
+    ['Quality Tier', tierTag(r.tier)],
+    ['Primary Purpose', r.purpose],
+    ['Starting Material(s)', r.sm_n],
+    ['Starting SMILES', r.sm_s ? `<span class="mono">${esc(r.sm_s)}</span>` : ''],
+    ['Target Product(s)', r.tp_n],
+    ['Target SMILES', r.tp_s ? `<span class="mono">${esc(r.tp_s)}</span>` : ''],
+    ['Overall Yield', r.y != null ? r.y + ' %' : ''],
+    ['Overall ee', r.ee != null ? r.ee + ' %' : ''],
+    ['Overall Conv.', r.conv != null ? r.conv + ' %' : ''],
+    ['Temperature', r.T != null ? r.T + ' °C' : ''],
+    ['pH', r.pH],
+    ['Solvent', r.solv],
+    ['Buffer', r.buf],
+    ['Total Time', r.tt != null ? r.tt + ' h' : ''],
+    ['Notes', r.notes],
+  ];
+  let h = '<dl class="detail-grid">';
+  fields.forEach(([k, v]) => { if (v !== '' && v != null) h += `<dt>${k}</dt><dd>${typeof v === 'number' ? v : v}</dd>`; });
+  h += '</dl>';
+
+  if ((r.steps || []).length) {
+    h += '<h3 style="font-size:14px;margin:8px 0 10px;">Reaction Steps</h3>';
+    r.steps.forEach((s, i) => {
+      h += `<div class="step-card">`;
+      h += `<div class="step-hdr"><span>Step ${s.i != null ? s.i : i + 1}: ${esc(s.tx || '—')} <span class="sub">${esc(s.sc || '')}</span></span>`;
+      if (s.rxn_ok) h += `<span class="tag ${s.rxn_ok === 'ok' ? 'tag-gold' : 'tag-bronze'}">${esc(s.rxn_ok)}</span>`;
+      h += '</div>';
+      const cats = (s.cats || []);
+      if (cats.length) {
+        const cn = cats.map(c => c.n).filter(Boolean).join(', ');
+        const cls = cats.map(c => c.cls).filter(Boolean).join(', ');
+        const ec = cats.map(c => c.ec).filter(Boolean).join(', ');
+        const org = cats.map(c => c.org).filter(Boolean).join('; ');
+        const uid = cats.map(c => c.uid).filter(Boolean).join(', ');
+        const cof = cats.map(c => c.cof).filter(Boolean).join(', ');
+        const eng = cats.map(c => c.eng).filter(Boolean).join(', ');
+        if (cn) h += `<div class="field"><span class="lbl">Catalyst:</span> ${esc(cn)}</div>`;
+        if (cls) h += `<div class="field"><span class="lbl">Class:</span> ${esc(cls)}</div>`;
+        if (ec) h += `<div class="field"><span class="lbl">EC:</span> <span class="mono">${esc(ec)}</span></div>`;
+        if (org) h += `<div class="field"><span class="lbl">Organism:</span> <i>${esc(org)}</i></div>`;
+        if (uid) h += `<div class="field"><span class="lbl">UniProt:</span> <span class="mono">${esc(uid)}</span></div>`;
+        if (cof) h += `<div class="field"><span class="lbl">Cofactor:</span> ${esc(cof)}</div>`;
+        if (eng) h += `<div class="field"><span class="lbl">Engineering:</span> ${esc(eng)}</div>`;
+      }
+      const cond = [
+        ['Temp', s.T != null ? s.T + ' °C' : null],
+        ['pH', s.pH],
+        ['Solvent', s.solv],
+        ['Time', s.t != null ? s.t + ' h' : null],
+        ['Buffer', s.buf],
+        ['Yield', s.y != null ? s.y + '%' : null],
+        ['ee', s.ee != null ? s.ee + '%' : null],
+        ['Conv.', s.conv != null ? s.conv + '%' : null],
+      ].filter(([_, v]) => v != null && v !== '');
+      if (cond.length) {
+        h += '<div class="field" style="margin-top:6px;"><span class="lbl">Conditions:</span> ';
+        h += cond.map(([k, v]) => `${k} <b>${esc(v)}</b>`).join(' · ');
+        h += '</div>';
+      }
+      if (s.rxn) h += `<div class="field"><span class="lbl">rxn SMILES:</span> <span class="mono">${esc(s.rxn)}</span></div>`;
+      if ((s.in || []).length) h += `<div class="field"><span class="lbl">Input:</span><div class="species-list">${s.in.map(sp => `<span class="species-tag" title="${esc(sp.s || '')}">${esc(sp.n || sp.s || '?')}</span>`).join('')}</div></div>`;
+      if ((s.out || []).length) h += `<div class="field"><span class="lbl">Output:</span><div class="species-list">${s.out.map(sp => `<span class="species-tag" title="${esc(sp.s || '')}">${esc(sp.n || sp.s || '?')}</span>`).join('')}</div></div>`;
+      if (s.ev) h += `<div class="evidence">"${esc(trunc(s.ev, 240))}"</div>`;
+      h += '</div>';
+    });
+  }
+
+  $('modal-body').innerHTML = h;
+  $('modal').classList.add('show');
+}
+
+function downloadCsv() {
+  const cols = ['doi', 'mode', 'route', 'rec_dom', 'n', 'tp_n', 'tp_s', 'sm_n', 'sm_s', 'cat', 'y', 'ee', 'conv', 'T', 'pH', 'solv', 'buf', 'tt', 'tier', 'purpose', 'comp'];
+  const head = ['DOI', 'Mode', 'Route', 'Record Domain', 'Steps', 'Target', 'Target SMILES', 'Starting', 'Starting SMILES', 'Catalyst Summary', 'Yield(%)', 'ee(%)', 'Conv(%)', 'T(C)', 'pH', 'Solvent', 'Buffer', 'Total Time(h)', 'Tier', 'Purpose', 'Compatibility'];
+  const escCsv = (v) => v == null ? '' : (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const lines = [head.join(',')];
+  FILTERED.forEach(r => lines.push(cols.map(c => escCsv(r[c])).join(',')));
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'cascade_database_filtered.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// Wiring
+document.addEventListener('DOMContentLoaded', () => {
+  ['f-mode', 'f-route', 'f-tier', 'f-purpose', 'f-min-steps', 'f-min-yield', 'f-min-ee', 'f-has-rxn', 'f-has-ec'].forEach(id => {
+    $(id).addEventListener('change', applyFilters);
+  });
+  $('search').addEventListener('keydown', (e) => { if (e.key === 'Enter') applyFilters(); });
+  $('btn-search').addEventListener('click', applyFilters);
+  $('btn-reset').addEventListener('click', () => {
+    ['search', 'f-mode', 'f-route', 'f-tier', 'f-purpose', 'f-min-steps', 'f-min-yield', 'f-min-ee'].forEach(id => $(id).value = '');
+    $('f-has-rxn').checked = false; $('f-has-ec').checked = false;
+    applyFilters();
+  });
+  $('btn-first').addEventListener('click', () => { PAGE = 1; renderTable(); });
+  $('btn-prev').addEventListener('click', () => { PAGE = Math.max(1, PAGE - 1); renderTable(); });
+  $('btn-next').addEventListener('click', () => { PAGE += 1; renderTable(); });
+  $('btn-last').addEventListener('click', () => { PAGE = Math.ceil(FILTERED.length / PER_PAGE); renderTable(); });
+  $('close-modal').addEventListener('click', () => $('modal').classList.remove('show'));
+  $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) $('modal').classList.remove('show'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('modal').classList.remove('show'); });
+  $('link-csv').addEventListener('click', (e) => { e.preventDefault(); downloadCsv(); });
+
+  loadData();
+});
+</script>
+
+</body>
+</html>
