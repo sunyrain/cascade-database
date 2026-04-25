@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数据质量总览 — 级联催化数据库</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#f8f9fb;--card:#fff;--hover:#f1f3f9;--border:#e2e5ed;
+  --text:#1a1d28;--muted:#64748b;--dim:#94a3b8;
+  --teal:#0d9488;--green:#10b981;--amber:#f59e0b;--red:#ef4444;
+  --blue:#3b82f6;--purple:#8b5cf6;--cyan:#06b6d4;--pink:#ec4899;--orange:#f97316;
+  --radius:12px;--shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans SC',sans-serif;line-height:1.6;}
+
+/* Nav */
+.topnav{display:flex;align-items:center;gap:20px;padding:12px 28px;background:linear-gradient(135deg,#0d9488,#0891b2);position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.15);}
+.topnav .logo{font-size:17px;font-weight:800;color:#fff;}
+.topnav .nav-links{display:flex;gap:4px;}
+.topnav .nav-links a{padding:6px 16px;border-radius:8px;font-size:13px;font-weight:500;color:rgba(255,255,255,.8);text-decoration:none;transition:.15s;}
+.topnav .nav-links a:hover,.topnav .nav-links a.active{background:rgba(255,255,255,.2);color:#fff;}
+
+.container{max-width:1440px;margin:0 auto;padding:24px 28px 60px;}
+.section-title{font-size:14px;font-weight:700;color:var(--muted);margin:32px 0 14px;text-transform:uppercase;letter-spacing:.5px;display:flex;align-items:center;gap:8px;}
+.section-title:first-child{margin-top:0;}
+.section-title .icon{font-size:18px;}
+
+/* Metric Cards */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;}
+.mc{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);text-align:center;transition:.2s;}
+.mc:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.1);}
+.mc .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin-bottom:4px;}
+.mc .val{font-size:26px;font-weight:800;}
+.mc .sub{font-size:11px;color:var(--dim);margin-top:2px;}
+.v-teal{color:var(--teal);}.v-green{color:var(--green);}.v-blue{color:var(--blue);}.v-purple{color:var(--purple);}.v-amber{color:var(--amber);}.v-cyan{color:var(--cyan);}.v-pink{color:var(--pink);}
+
+/* Chart Grid */
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);}
+.chart-card h3{font-size:13px;color:var(--muted);margin-bottom:12px;font-weight:600;}
+
+/* Fill Rate Bars */
+.fill-section{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px 22px;box-shadow:var(--shadow);margin-bottom:14px;}
+.fill-section h3{font-size:13px;color:var(--muted);margin-bottom:12px;font-weight:600;}
+.fill-row{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+.fill-label{font-size:12px;color:var(--text);min-width:160px;text-align:right;}
+.fill-bar-bg{flex:1;height:18px;background:#f1f5f9;border-radius:9px;overflow:hidden;}
+.fill-bar{height:100%;border-radius:9px;transition:width .6s ease;}
+.fill-bar.high{background:linear-gradient(90deg,#10b981,#34d399);}
+.fill-bar.mid{background:linear-gradient(90deg,#f59e0b,#fbbf24);}
+.fill-bar.low{background:linear-gradient(90deg,#ef4444,#f87171);}
+.fill-pct{font-size:12px;font-weight:700;min-width:42px;text-align:right;}
+
+/* Pipeline summary cards */
+.pipe-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px;}
+.pipe-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow);text-align:center;}
+.pipe-card .label{font-size:11px;color:var(--muted);margin-bottom:2px;}
+.pipe-card .val{font-size:22px;font-weight:800;}
+.pipe-card .sub{font-size:11px;color:var(--dim);}
+
+.loading{text-align:center;padding:80px 20px;color:var(--muted);}
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--teal);border-radius:50%;margin:0 auto 12px;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <span class="logo">🧬 级联催化数据库</span>
+  <div class="nav-links">
+    <a href="index.html">数据检索</a>
+    <a href="quality.html" class="active">质量总览</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div id="loading" class="loading"><div class="spinner"></div>正在加载数据集…</div>
+  <div id="content" style="display:none;">
+
+    <div class="section-title"><span class="icon">📊</span> 数据集概览</div>
+    <div class="metrics" id="metrics"></div>
+
+    <div class="section-title"><span class="icon">🚀</span> SMILES 提升管线（2026-04-25）</div>
+    <div class="chart-grid">
+      <div class="chart-card"><h3>rxn_smiles 覆盖率变化</h3><canvas id="chart-progress"></canvas></div>
+      <div class="chart-card"><h3>各阶段贡献（新增 OK 步骤数）</h3><canvas id="chart-waterfall"></canvas></div>
+    </div>
+    <div class="pipe-grid" id="pipe-summary"></div>
+
+    <div class="section-title"><span class="icon">🏅</span> 质量分级与覆盖率</div>
+    <div class="chart-grid">
+      <div class="chart-card"><h3>质量分级分布</h3><canvas id="chart-tiers"></canvas></div>
+      <div class="chart-card"><h3>关键覆盖率指标</h3><canvas id="chart-coverage"></canvas></div>
+    </div>
+
+    <div class="section-title"><span class="icon">📋</span> 字段填充率</div>
+    <div class="fill-section"><h3>级联级别</h3><div id="fill-cascade"></div></div>
+    <div class="fill-section"><h3>步骤级别</h3><div id="fill-step"></div></div>
+    <div class="fill-section"><h3>酶组分</h3><div id="fill-enzyme"></div></div>
+
+    <div class="section-title"><span class="icon">📈</span> 数据分布</div>
+    <div class="chart-grid">
+      <div class="chart-card"><h3>操作模式</h3><canvas id="chart-opmode"></canvas></div>
+      <div class="chart-card"><h3>路线类型</h3><canvas id="chart-route"></canvas></div>
+      <div class="chart-card"><h3>反应类型 Top 15</h3><canvas id="chart-trans"></canvas></div>
+      <div class="chart-card"><h3>催化剂类型</h3><canvas id="chart-catclass"></canvas></div>
+      <div class="chart-card"><h3>级联步骤数分布</h3><canvas id="chart-steps"></canvas></div>
+      <div class="chart-card"><h3>rxn_smiles 状态</h3><canvas id="chart-rxn"></canvas></div>
+      <div class="chart-card"><h3>Top 10 溶剂</h3><canvas id="chart-solvent"></canvas></div>
+      <div class="chart-card"><h3>Top 20 生物来源</h3><canvas id="chart-org"></canvas></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+Chart.defaults.color='#64748b';
+Chart.defaults.borderColor='#e2e5ed';
+Chart.defaults.font.family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans SC',sans-serif";
+Chart.defaults.font.size=11;
+const P=['#0d9488','#3b82f6','#8b5cf6','#f59e0b','#ef4444','#06b6d4','#ec4899','#f97316','#10b981','#6366f1','#14b8a6','#eab308','#0ea5e9','#d946ef','#22d3ee'];
+
+async function init(){
+  try{
+    const res=await fetch('cascade_data.json');
+    const payload=await res.json();
+    const DATA=payload.records||[];
+    document.getElementById('loading').style.display='none';
+    document.getElementById('content').style.display='';
+    renderAll(DATA);
+  }catch(e){
+    document.getElementById('loading').textContent='加载失败: '+e.message;
+  }
+}
+
+function renderAll(DATA){
+  // ── Compute stats ──
+  const dois=new Set(DATA.map(r=>r.doi)).size;
+  const totalSteps=DATA.reduce((a,r)=>a+(r.n||0),0);
+  let rxnOk=0,rxnTotal=0,ecFull=0,ecTotal=0,uidFill=0;
+  const tiers={gold:0,silver:0,bronze:0,reject:0};
+  const opModes={},routes={},trans={},catCls={},stepDist={},rxnStatus={},solvents={},orgs={};
+  // Fill rate counters
+  const cTotal={n:0},cFill={};
+  const sTotal={n:0},sFill={};
+  const eTotal={n:0},eFill={};
+
+  const inc=(m,k)=>{m[k]=(m[k]||0)+1;};
+  const cFields=['operation_mode','route_domain','overall_yield','overall_ee','overall_conversion','global_temperature','global_pH','global_solvent','total_reaction_time'];
+  const sFields=['rxn_smiles','temperature','pH','solvent','reaction_time','yield','ee','conversion','evidence_quote'];
+  const eFields=['ec_number','organism','uniprot_id','cofactor','engineering_status'];
+
+  for(const r of DATA){
+    tiers[r.tier]=(tiers[r.tier]||0)+1;
+    if(r.mode)inc(opModes,r.mode);
+    if(r.route)inc(routes,r.route);
+    // Cascade fill
+    cTotal.n++;
+    if(r.mode)inc(cFill,'operation_mode');
+    if(r.route)inc(cFill,'route_domain');
+    if(r.y!=null)inc(cFill,'overall_yield');
+    if(r.ee!=null)inc(cFill,'overall_ee');
+    if(r.conv!=null)inc(cFill,'overall_conversion');
+    if(r.T!=null)inc(cFill,'global_temperature');
+    if(r.pH!=null)inc(cFill,'global_pH');
+    if(r.solv)inc(cFill,'global_solvent');
+    if(r.tt!=null)inc(cFill,'total_reaction_time');
+
+    for(const s of(r.steps||[])){
+      rxnTotal++;
+      const rok=s.rxn_ok||'';
+      inc(rxnStatus,rok||'unknown');
+      if(rok==='ok')rxnOk++;
+      if(s.tx)inc(trans,s.tx);
+      inc(stepDist,String(r.n||0));
+      // Step fill
+      sTotal.n++;
+      if(s.rxn)inc(sFill,'rxn_smiles');
+      if(s.T!=null)inc(sFill,'temperature');
+      if(s.pH!=null)inc(sFill,'pH');
+      if(s.solv)inc(sFill,'solvent');
+      if(s.t!=null)inc(sFill,'reaction_time');
+      if(s.y!=null)inc(sFill,'yield');
+      if(s.ee!=null)inc(sFill,'ee');
+      if(s.conv!=null)inc(sFill,'conversion');
+      if(s.ev)inc(sFill,'evidence_quote');
+
+      for(const c of(s.cats||[])){
+        if(c.cls)inc(catCls,c.cls);
+        if(c.cls&&(c.cls.includes('enzyme')||c.cls==='whole_cell')){
+          ecTotal++;
+          if(c.ec&&/^\d+\.\d+\.\d+\.\d+$/.test(c.ec))ecFull++;
+          if(c.uid)uidFill++;
+          eTotal.n++;
+          if(c.ec)inc(eFill,'ec_number');
+          if(c.org)inc(eFill,'organism');
+          if(c.uid)inc(eFill,'uniprot_id');
+          if(c.cof)inc(eFill,'cofactor');
+          if(c.eng)inc(eFill,'engineering_status');
+          if(c.org)inc(orgs,c.org);
+        }
+        if(s.solv)inc(solvents,s.solv);
+      }
+    }
+  }
+
+  const rxnPct=rxnTotal?Math.round(1000*rxnOk/rxnTotal)/10:0;
+  const ecPct=ecTotal?Math.round(1000*ecFull/ecTotal)/10:0;
+  const uidPct=ecTotal?Math.round(1000*uidFill/ecTotal)/10:0;
+
+  // ── Metrics ──
+  document.getElementById('metrics').innerHTML=[
+    {l:'文献数',v:dois.toLocaleString(),c:'v-teal'},
+    {l:'级联反应',v:DATA.length.toLocaleString(),c:'v-blue'},
+    {l:'反应步骤',v:totalSteps.toLocaleString(),c:'v-cyan'},
+    {l:'酶组分',v:ecTotal.toLocaleString(),c:'v-purple'},
+    {l:'rxn_smiles',v:rxnPct+'%',c:'v-green',s:`${rxnOk.toLocaleString()} / ${rxnTotal.toLocaleString()}`},
+    {l:'EC 完整率',v:ecPct+'%',c:'v-green',s:`${ecFull.toLocaleString()} / ${ecTotal.toLocaleString()}`},
+    {l:'UniProt',v:uidPct+'%',c:'v-green',s:`${uidFill.toLocaleString()} / ${ecTotal.toLocaleString()}`},
+    {l:'Gold 级',v:tiers.gold||0,c:'v-amber',s:`/ ${DATA.length} 条`},
+  ].map(m=>`<div class="mc"><div class="label">${m.l}</div><div class="val ${m.c}">${m.v}</div>${m.s?`<div class="sub">${m.s}</div>`:''}</div>`).join('');
+
+  // ── Pipeline Progress ──
+  renderPipeline();
+
+  // ── Tiers ──
+  new Chart(document.getElementById('chart-tiers'),{type:'doughnut',
+    data:{labels:['Gold','Silver','Bronze','Reject'],datasets:[{data:[tiers.gold,tiers.silver,tiers.bronze,tiers.reject],backgroundColor:['#f59e0b','#94a3b8','#b45309','#ef4444'],borderWidth:0}]},
+    options:{responsive:true,plugins:{legend:{position:'right'}}}});
+
+  // ── Coverage ──
+  new Chart(document.getElementById('chart-coverage'),{type:'bar',
+    data:{labels:['rxn_smiles','EC 完整','UniProt','Gold','Silver'],
+      datasets:[{data:[rxnPct,ecPct,uidPct,DATA.length?Math.round(1000*tiers.gold/DATA.length)/10:0,DATA.length?Math.round(1000*tiers.silver/DATA.length)/10:0],
+        backgroundColor:['#10b981','#3b82f6','#8b5cf6','#f59e0b','#94a3b8'],borderRadius:4}]},
+    options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{max:100,ticks:{callback:v=>v+'%'}}}}});
+
+  // ── Fill Rates ──
+  const fillBar=(id,fields,total,fill)=>{
+    const el=document.getElementById(id);
+    const nameMap={operation_mode:'操作模式',route_domain:'路线类型',overall_yield:'总产率',overall_ee:'总ee',overall_conversion:'总转化率',global_temperature:'全局温度',global_pH:'全局pH',global_solvent:'全局溶剂',total_reaction_time:'总反应时间',rxn_smiles:'反应SMILES',temperature:'温度',pH:'pH',solvent:'溶剂',reaction_time:'反应时间',yield:'产率',ee:'ee值',conversion:'转化率',evidence_quote:'证据引用',ec_number:'EC编号',organism:'生物来源',uniprot_id:'UniProt ID',cofactor:'辅因子',engineering_status:'工程化状态'};
+    el.innerHTML=fields.map(f=>{
+      const n=fill[f]||0;const pct=total?Math.round(1000*n/total)/10:0;
+      const cls=pct>=70?'high':pct>=40?'mid':'low';
+      const color=pct>=70?'var(--green)':pct>=40?'var(--amber)':'var(--red)';
+      return`<div class="fill-row"><span class="fill-label">${nameMap[f]||f}</span><div class="fill-bar-bg"><div class="fill-bar ${cls}" style="width:${pct}%"></div></div><span class="fill-pct" style="color:${color}">${pct}%</span></div>`;
+    }).join('');
+  };
+  fillBar('fill-cascade',cFields,cTotal.n,cFill);
+  fillBar('fill-step',sFields,sTotal.n,sFill);
+  fillBar('fill-enzyme',eFields,eTotal.n,eFill);
+
+  // ── Distributions ──
+  const sorted=(obj,max)=>Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,max||999);
+  const hbar=(id,items)=>{new Chart(document.getElementById(id),{type:'bar',data:{labels:items.map(i=>i[0]),datasets:[{data:items.map(i=>i[1]),backgroundColor:P.slice(0,items.length),borderRadius:3}]},options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});};
+  const donut=(id,items)=>{new Chart(document.getElementById(id),{type:'doughnut',data:{labels:items.map(i=>i[0]),datasets:[{data:items.map(i=>i[1]),backgroundColor:P.slice(0,items.length),borderWidth:0}]},options:{responsive:true,plugins:{legend:{position:'right',labels:{boxWidth:10,font:{size:10}}}}}});};
+
+  hbar('chart-opmode',sorted(opModes));
+  hbar('chart-route',sorted(routes));
+  hbar('chart-trans',sorted(trans,15));
+  donut('chart-catclass',sorted(catCls));
+  // Steps distribution as bar
+  const stepItems=Object.entries(stepDist).sort((a,b)=>parseInt(a[0])-parseInt(b[0]));
+  new Chart(document.getElementById('chart-steps'),{type:'bar',data:{labels:stepItems.map(i=>i[0]+'步'),datasets:[{data:stepItems.map(i=>i[1]),backgroundColor:'#0d9488',borderRadius:3}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+  donut('chart-rxn',sorted(rxnStatus));
+  hbar('chart-solvent',sorted(solvents,10));
+  hbar('chart-org',sorted(orgs,20));
+}
+
+function renderPipeline(){
+  // Before/After stacked bar
+  new Chart(document.getElementById('chart-progress'),{type:'bar',
+    data:{labels:['基线 (04-24)','步骤1-2: 传播+清洗','步骤3: LLM解析','步骤4: ChEBI+KEGG (当前)'],
+      datasets:[
+        {label:'rxn_smiles OK',data:[65.0,65.6,76.5,77.2],backgroundColor:'#10b981',borderRadius:4},
+        {label:'缺失',data:[35.0,34.4,23.5,22.8],backgroundColor:'#e2e5ed',borderRadius:4},
+      ]},
+    options:{responsive:true,plugins:{legend:{position:'top'}},scales:{x:{stacked:true},y:{stacked:true,max:100,ticks:{callback:v=>v+'%'}}}}});
+
+  // Waterfall
+  new Chart(document.getElementById('chart-waterfall'),{type:'bar',
+    data:{labels:['步骤1-2: 传播+清洗','步骤3: LLM上下文解析','步骤4: ChEBI+KEGG'],
+      datasets:[{data:[51,955,64],backgroundColor:['#3b82f6','#10b981','#8b5cf6'],borderRadius:4}]},
+    options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`+${ctx.raw} 步`}}},
+      scales:{x:{beginAtZero:true,title:{display:true,text:'新增 rxn_smiles OK 步骤数'}}}}});
+
+  // Summary cards
+  document.getElementById('pipe-summary').innerHTML=[
+    {l:'总提升',v:'+1,070 步',c:'v-green',s:'65.0% → 77.2%'},
+    {l:'LLM 解析 (步骤3)',v:'3,150 species',c:'v-cyan',s:'729 篇文章 · ~¥17'},
+    {l:'ChEBI+KEGG (步骤4)',v:'307 species',c:'v-blue',s:'107 命中 / 2,253 查询'},
+    {l:'结构图下载',v:'769 张',c:'v-purple',s:'279 篇文章'},
+  ].map(m=>`<div class="pipe-card"><div class="label">${m.l}</div><div class="val ${m.c}">${m.v}</div><div class="sub">${m.s}</div></div>`).join('');
+}
+
+document.addEventListener('DOMContentLoaded',init);
+</script>
+</body>
+</html>
